@@ -39,6 +39,18 @@ def detalhar_task(task_id):
     return _ok(task=_task_json(_buscar_task_por_id(task_id)))
 
 
+@tasks.get("")
+@login_required
+def listar_tasks():
+    consulta = (
+        db.select(Task)
+        .filter_by(user_id=current_user.id)
+        .order_by(Task.created_at.desc(), Task.id.desc())
+    )
+    tarefas = db.session.scalars(consulta).all()
+    return _ok(tasks=[_task_json(task) for task in tarefas])
+
+
 @tasks.post("")  # com o url_prefix, vira POST /tasks
 @login_required
 def create_task():
