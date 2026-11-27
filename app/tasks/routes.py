@@ -5,12 +5,15 @@ from app.extensions import db
 from app.models.task import Task
 from app.responses import erro as _erro, ok as _ok
 from app.tasks import tasks
-from app.tasks.forms import TaskForm
+from app.tasks.forms import TaskForm, TaskUpdateForm
+
+
+CAMPOS_EDITAVEIS = ("title", "description", "priority", "due_date", "category")
 
 
 @tasks.before_request
 def exigir_json():
-    if request.method == "POST" and not request.is_json:
+    if request.method in ["POST", "PATCH"] and not request.is_json:
         return _erro("Envie os dados como JSON.", 415)
 
 
@@ -39,6 +42,28 @@ def detalhar_task(task_id):
     return _ok(task=_task_json(_buscar_task_por_id(task_id)))
 
 
+@tasks.patch("/<int:task_id>")
+@login_required
+def atualizar_task(task_id):
+    task = _buscar_task_por_id(task_id)
+    form = TaskUpdateForm()
+    if not form.validate_on_submit():
+        return _erro("Dados inválidos.", 400, form.errors)
+    
+    dados = request.get_json()
+        
+    if "title" in dados and not form.title.data:
+        return _erro("O título não pode ser vazio.", 400, {"title": ["O título não pode ser vazio."]})
+    
+    for campo in CAMPOS_EDITAVEIS:
+        if campo in dados:
+            setattr(task, campo, getattr(form, campo).data)
+    
+
+    db.session.commit()
+    return _ok(task=_task_json(task))
+
+
 @tasks.get("")
 @login_required
 def listar_tasks():
@@ -49,6 +74,9 @@ def listar_tasks():
     )
     tarefas = db.session.scalars(consulta).all()
     return _ok(tasks=[_task_json(task) for task in tarefas])
+
+
+
 
 
 @tasks.post("")  # com o url_prefix, vira POST /tasks

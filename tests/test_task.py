@@ -20,6 +20,8 @@ def criar(client, **dados):
 def listar(client):
     return client.get(URL_TASKS)
 
+def editar(client, task_id, **dados):
+    return client.patch(f"{URL_TASKS}/{task_id}", json=dados)
 
 def titulos(resposta):
     return [task["title"] for task in resposta.get_json()["tasks"]]
@@ -81,3 +83,49 @@ def test_listar_mais_nova_primeiro(cliente_logado):
     criar(cliente_logado, title="Primeira")
     criar(cliente_logado, title="Segunda")
     assert titulos(listar(cliente_logado)) == ["Segunda", "Primeira"]
+
+
+def test_editar_tarefa(cliente_logado):
+    resposta = criar(cliente_logado, title="Tarefa antiga")
+    task_id = resposta.get_json()["task"]["id"]
+
+    resposta = editar(cliente_logado, task_id, title="Tarefa nova", priority="alta")
+    assert resposta.status_code == 200
+    assert resposta.get_json()["task"]["title"] == "Tarefa nova"
+    assert resposta.get_json()["task"]["priority"] == "alta"
+
+
+def test_editar_sem_login_retorna_401(client):
+    assert editar(client, 1, title="Tarefa nova").status_code == 401
+
+def test_editar_tarefa_inexistente_retorna_404(cliente_logado):
+    resposta = editar(cliente_logado, 999, title="Tarefa nova")
+    assert resposta.status_code == 404
+
+def test_editar_so_titulo_mantem_outros_campos(cliente_logado):
+    resposta = criar(cliente_logado, title="Tarefa antiga", priority="baixa", category="Estudos")
+    task_id = resposta.get_json()["task"]["id"]
+
+    resposta = editar(cliente_logado, task_id, title="Tarefa nova")
+    assert resposta.status_code == 200
+    assert resposta.get_json()["task"]["title"] == "Tarefa nova"
+    assert resposta.get_json()["task"]["priority"] == "baixa"
+    assert resposta.get_json()["task"]["category"] == "Estudos"
+
+@pytest.mark.parametrize("titulo", ["", "   "])
+def test_editar_titulo_vazio_retorna_400(cliente_logado, titulo):
+    resposta = criar(cliente_logado, title="Tarefa antiga")
+    task_id = resposta.get_json()["task"]["id"]
+
+    resposta = editar(cliente_logado, task_id, title=titulo)
+    assert resposta.status_code == 400
+    assert "title" in resposta.get_json()["errors"]
+
+def test_editar_so_prioridade_sem_titulo(cliente_logado):
+    resposta = criar(cliente_logado, title="Tarefa antiga", priority="baixa")
+    task_id = resposta.get_json()["task"]["id"]
+
+    resposta = editar(cliente_logado, task_id, priority="alta")
+    assert resposta.status_code == 200
+    assert resposta.get_json()["task"]["title"] == "Tarefa antiga"
+    assert resposta.get_json()["task"]["priority"] == "alta"

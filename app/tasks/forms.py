@@ -17,3 +17,8 @@ class TaskForm(ApiForm):
                          validators=[Optional()])
     category = StringField("Categoria", filters=[strip_ou_none],
                            validators=[Optional(), Length(max=50)])
+
+class TaskUpdateForm(TaskForm):
+    title = StringField("Título", filters=[strip],
+                        validators=[Optional(), Length(max=150)])
+    
