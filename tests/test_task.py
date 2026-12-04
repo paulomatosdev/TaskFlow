@@ -27,6 +27,18 @@ def titulos(resposta):
     return [task["title"] for task in resposta.get_json()["tasks"]]
 
 
+def criar_tarefa_da_bia(db):
+    bia = User(name="Bia", email="bia@exemplo.com")
+    bia.set_password("senha1234")
+    db.session.add(bia)
+    db.session.flush()  # gera o bia.id
+
+    task = Task(title="Tarefa da Bia", user_id=bia.id)
+    db.session.add(task)
+    db.session.commit()
+    return task.id
+
+
 def test_criar_tarefa_logado(cliente_logado, db):
     resposta = criar(cliente_logado)
     assert resposta.status_code == 201
@@ -150,4 +162,10 @@ def test_deletar_sem_login_retorna_401(client):
 
 def test_deletar_task_inexistente_retorna_404(cliente_logado):
     resposta = remover(cliente_logado, 999)
+    assert resposta.status_code == 404
+
+def test_nao_ve_tarefa_de_outro_usuario(cliente_logado, db):
+    task_id = criar_tarefa_da_bia(db)
+
+    resposta = cliente_logado.get(f"{URL_TASKS}/{task_id}")
     assert resposta.status_code == 404
