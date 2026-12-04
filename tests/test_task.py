@@ -129,3 +129,25 @@ def test_editar_so_prioridade_sem_titulo(cliente_logado):
     assert resposta.status_code == 200
     assert resposta.get_json()["task"]["title"] == "Tarefa antiga"
     assert resposta.get_json()["task"]["priority"] == "alta"
+
+def remover(client, task_id):
+    return client.delete(f"{URL_TASKS}/{task_id}")
+
+
+def test_deletar_task(cliente_logado):
+    resposta = criar(cliente_logado, title="Tarefa a ser deletada")
+    task_id = resposta.get_json()["task"]["id"]
+
+    resposta = remover(cliente_logado, task_id)
+    assert resposta.status_code == 204
+
+    # Verifica que a tarefa não existe mais
+    resposta = remover(cliente_logado, task_id)
+    assert resposta.status_code == 404
+
+def test_deletar_sem_login_retorna_401(client):
+    assert remover(client, 1).status_code == 401
+
+def test_deletar_task_inexistente_retorna_404(cliente_logado):
+    resposta = remover(cliente_logado, 999)
+    assert resposta.status_code == 404

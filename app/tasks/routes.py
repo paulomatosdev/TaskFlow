@@ -63,6 +63,14 @@ def atualizar_task(task_id):
     db.session.commit()
     return _ok(task=_task_json(task))
 
+@tasks.delete("/<int:task_id>")
+@login_required
+def deletar_task(task_id):
+    task = _buscar_task_por_id(task_id)
+    db.session.delete(task)
+    db.session.commit()
+    return "", 204
+
 
 @tasks.get("")
 @login_required
