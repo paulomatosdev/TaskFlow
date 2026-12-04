@@ -169,3 +169,22 @@ def test_nao_ve_tarefa_de_outro_usuario(cliente_logado, db):
 
     resposta = cliente_logado.get(f"{URL_TASKS}/{task_id}")
     assert resposta.status_code == 404
+
+
+def test_nao_edita_tarefa_de_outro_usuario(cliente_logado, db):
+    task_id = criar_tarefa_da_bia(db)
+
+    resposta = editar(cliente_logado, task_id, title="Hackeada")
+    assert resposta.status_code == 404
+
+    task = db.session.get(Task, task_id)
+    assert task.title == "Tarefa da Bia"
+
+
+def test_nao_remove_tarefa_de_outro_usuario(cliente_logado, db):
+    task_id = criar_tarefa_da_bia(db)
+
+    resposta = remover(cliente_logado, task_id)
+    assert resposta.status_code == 404
+
+    assert db.session.get(Task, task_id) is not None
