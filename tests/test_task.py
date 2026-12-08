@@ -26,6 +26,9 @@ def editar(client, task_id, **dados):
 def titulos(resposta):
     return [task["title"] for task in resposta.get_json()["tasks"]]
 
+def mudar_status(client, task_id, status):
+    return client.patch(f"{URL_TASKS}/{task_id}/status", json={"status": status})
+
 
 def criar_tarefa_da_bia(db):
     bia = User(name="Bia", email="bia@exemplo.com")
@@ -188,3 +191,44 @@ def test_nao_remove_tarefa_de_outro_usuario(cliente_logado, db):
     assert resposta.status_code == 404
 
     assert db.session.get(Task, task_id) is not None
+
+@pytest.mark.parametrize("status", ["pendente", "em_andamento", "concluido"])
+def test_mudar_status(cliente_logado, status):
+    resposta = criar(cliente_logado, title="Tarefa para mudar status")
+    task_id = resposta.get_json()["task"]["id"]
+
+    resposta = mudar_status(cliente_logado, task_id, status)
+    assert resposta.status_code == 200
+    assert resposta.get_json()["task"]["status"] == status
+
+def test_mudar_status_invalido_retorna_400(cliente_logado):
+    resposta = criar(cliente_logado, title="Tarefa para mudar status")
+    task_id = resposta.get_json()["task"]["id"]
+
+    resposta = mudar_status(cliente_logado, task_id, "invalido")
+    assert resposta.status_code == 400
+    assert "status" in resposta.get_json()["errors"]
+
+def test_status_ausente_retorna_400(cliente_logado):
+    resposta = criar(cliente_logado, title="Tarefa para mudar status")
+    task_id = resposta.get_json()["task"]["id"]
+
+    resposta = cliente_logado.patch(f"{URL_TASKS}/{task_id}/status", json={})
+    assert resposta.status_code == 400
+    assert "status" in resposta.get_json()["errors"]
+
+def test_mudar_status_sem_login_retorna_401(client):
+    assert mudar_status(client, 1, "pendente").status_code == 401
+
+def test_mudar_status_inexistente_retorna_404(cliente_logado):
+    resposta = mudar_status(cliente_logado, 999, "pendente")
+    assert resposta.status_code == 404
+
+def test_nao_muda_status_de_outro_usuario(cliente_logado, db):
+    task_id = criar_tarefa_da_bia(db)
+
+    resposta = mudar_status(cliente_logado, task_id, "concluido")
+    assert resposta.status_code == 404
+
+    task = db.session.get(Task, task_id)
+    assert task.status == "pendente"

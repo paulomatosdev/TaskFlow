@@ -5,7 +5,7 @@ from app.extensions import db
 from app.models.task import Task
 from app.responses import erro as _erro, ok as _ok
 from app.tasks import tasks
-from app.tasks.forms import TaskForm, TaskUpdateForm
+from app.tasks.forms import TaskForm, TaskUpdateForm, StatusForm
 
 
 CAMPOS_EDITAVEIS = ("title", "description", "priority", "due_date", "category")
@@ -63,6 +63,19 @@ def atualizar_task(task_id):
     db.session.commit()
     return _ok(task=_task_json(task))
 
+@tasks.patch("/<int:task_id>/status")
+@login_required
+def atualizar_status(task_id):
+    task = _buscar_task_por_id(task_id)
+    form = StatusForm()
+    if not form.validate_on_submit():
+        return _erro("Dados inválidos.", 400, form.errors)
+
+    task.status = form.status.data
+    db.session.commit()
+    return _ok(task=_task_json(task))
+
+
 @tasks.delete("/<int:task_id>")
 @login_required
 def deletar_task(task_id):
@@ -106,3 +119,5 @@ def create_task():
     db.session.commit()
 
     return _ok(201, task=_task_json(task))
+
+
